@@ -300,6 +300,52 @@ app.post('/api/v1/companies/:companySlug/bookings',optionalAuth,rateLimit({windo
   res.status(201).json({message:'Booking request received. The team will confirm the appointment.',booking:result.rows[0]});
 }));
 
+
+app.get('/api/v1/companies/:companySlug/orders',auth,companyAccess('orders.manage'),asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    `SELECT o.id,o.order_number,o.status,o.subtotal,o.delivery_fee,o.total,o.currency,o.created_at,
+      u.full_name AS customer_name,u.phone,u.email,
+      COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unitPrice',i.unit_price,'lineTotal',i.line_total))
+      FILTER(WHERE i.id IS NOT NULL),'[]'::json) AS items
+     FROM orders o JOIN users u ON u.id=o.customer_id LEFT JOIN order_items i ON i.order_id=o.id
+     WHERE o.company_id=$1 GROUP BY o.id,u.full_name,u.phone,u.email ORDER BY o.created_at DESC LIMIT 150`,[req.company.id]);
+  res.json({orders:result.rows});
+}));
+app.patch('/api/v1/companies/:companySlug/orders/:orderId',auth,companyAccess('orders.manage'),asyncRoute(async(req,res)=>{
+  const parsed=z.object({status:z.enum(['processing','ready','shipped','delivered','cancelled'])}).safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:'Invalid order status. Payment status can only be changed by verified payment processing.'});
+  const updated=await pool.query(
+    'UPDATE orders SET status=$1,updated_at=NOW() WHERE id=$2 AND company_id=$3 AND status NOT IN (\'pending_payment\',\'cancelled\',\'refunded\') RETURNING id,order_number,status,updated_at',
+    [parsed.data.status,req.params.orderId,req.company.id]);
+  if(!updated.rowCount)return res.status(404).json({error:'Eligible order not found'});
+  await pool.query('INSERT INTO activity_log(company_id,actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5,$6)',
+    [req.company.id,req.user.id,'order.status_changed','order',req.params.orderId,JSON.stringify({status:parsed.data.status})]);
+  res.json({order:updated.rows[0]});
+}));
+app.get('/api/v1/companies/:companySlug/service-requests',auth,companyAccess('projects.manage'),asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    'SELECT id,reference,customer_name,phone,service_type,description,service_location,inspection_required,inspection_fee,quoted_amount,payment_plan,status,created_at FROM service_requests WHERE company_id=$1 ORDER BY created_at DESC LIMIT 150',[req.company.id]);
+  res.json({requests:result.rows});
+}));
+app.patch('/api/v1/companies/:companySlug/service-requests/:requestId',auth,companyAccess('projects.manage'),asyncRoute(async(req,res)=>{
+  const parsed=z.object({
+    status:z.enum(['received','reviewing','inspection_scheduled','quoted','approved','in_progress','completed','cancelled']).optional(),
+    inspectionFee:z.number().nonnegative().optional(),quotedAmount:z.number().nonnegative().optional(),
+    paymentPlan:z.enum(['full_upfront','60_30_10','custom']).optional()
+  }).refine(v=>Object.keys(v).length>0).safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:'Provide a valid service request update'});
+  const v=parsed.data;
+  const updated=await pool.query(
+    `UPDATE service_requests SET status=COALESCE($1,status),inspection_fee=COALESCE($2,inspection_fee),
+      quoted_amount=COALESCE($3,quoted_amount),payment_plan=COALESCE($4,payment_plan),updated_at=NOW()
+     WHERE id=$5 AND company_id=$6 RETURNING id,reference,status,inspection_fee,quoted_amount,payment_plan,updated_at`,
+    [v.status||null,v.inspectionFee??null,v.quotedAmount??null,v.paymentPlan||null,req.params.requestId,req.company.id]);
+  if(!updated.rowCount)return res.status(404).json({error:'Service request not found'});
+  await pool.query('INSERT INTO activity_log(company_id,actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5,$6)',
+    [req.company.id,req.user.id,'service_request.updated','service_request',req.params.requestId,JSON.stringify(v)]);
+  res.json({request:updated.rows[0]});
+}));
+
 app.use((err,_req,res,_next) => {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
