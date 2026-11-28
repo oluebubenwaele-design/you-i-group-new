@@ -254,12 +254,11 @@ app.post('/api/v1/companies/:companySlug/orders',auth,rateLimit({windowMs:15*60*
     for(const line of orderLines){
       await client.query('INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,line_total) VALUES($1,$2,$3,$4,$5,$6)',
         [order.rows[0].id,line.product.id,line.product.name,line.quantity,line.unit,line.line]);
-      if(line.product.stock_quantity!==null) await client.query('UPDATE products SET stock_quantity=stock_quantity-$1,updated_at=NOW() WHERE id=$2',[line.quantity,line.product.id]);
     }
     await client.query('INSERT INTO activity_log(company_id,actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5,$6)',
       [company.rows[0].id,req.user.id,'order.created','order',order.rows[0].id,JSON.stringify({orderNumber,total,currency})]);
     await client.query('COMMIT');
-    res.status(201).json({message:'Order created. Payment is not yet collected; checkout integration is the next step.',order:order.rows[0],items:orderLines.map(x=>({name:x.product.name,quantity:x.quantity,unitPrice:x.unit,lineTotal:x.line}))});
+    res.status(201).json({message:'Order created. Payment is not yet collected and inventory is not deducted until payment is verified.',order:order.rows[0],items:orderLines.map(x=>({name:x.product.name,quantity:x.quantity,unitPrice:x.unit,lineTotal:x.line}))});
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }));
 app.get('/api/v1/me/orders',auth,asyncRoute(async(req,res)=>{
