@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "echo 'YOU & I GROUP Pages runtime ready'"
+    "build": "npx --yes esbuild@0.25.12 _worker.js --bundle --format=esm --platform=browser --external:cloudflare:node --external:node:* --outfile=.worker-bundle.js && cp .worker-bundle.js _worker.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
