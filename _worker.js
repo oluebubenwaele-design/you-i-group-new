@@ -1,7 +1,12 @@
 import app from './platform/src/server.js';
+import { createServer } from 'node:http';
 import { httpServerHandler } from 'cloudflare:node';
 
-app.listen(3000);
+// Use the Workers-compatible Node HTTP implementation directly.
+// Express 4's app.listen() imports the legacy "http" alias, which can
+// resolve to an unimplemented compatibility shim in this bundle.
+const server = createServer(app);
+server.listen(3000);
 const api = httpServerHandler({ port: 3000 });
 
 export default {
