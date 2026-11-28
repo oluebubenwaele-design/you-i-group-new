@@ -440,5 +440,9 @@ app.use((err,_req,res,_next) => {
   if (status >= 500) console.error(err);
   res.status(status).json({ error:status >= 500 ? 'An unexpected server error occurred' : err.message });
 });
-const port = Number(process.env.PORT || 4000);
-app.listen(port, () => console.log(`YOU & I Group API listening on ${port}`));
+export default app;
+
+if (process.env.VERCEL !== '1') {
+  const port = Number(process.env.PORT || 4000);
+  app.listen(port, () => console.log(`YOU & I Group API listening on ${port}`));
+}
