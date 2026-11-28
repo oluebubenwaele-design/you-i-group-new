@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHmac } from 'node:crypto';
 
 const required = ['DATABASE_URL','JWT_ACCESS_SECRET','JWT_REFRESH_SECRET'];
 for (const key of required) if (!process.env[key]) throw new Error(`${key} is required`);
@@ -43,6 +43,13 @@ const auth = async (req,res,next) => {
     next();
   } catch { return res.status(401).json({ error: 'Invalid or expired access token' }); }
 };
+
+const b32e=b=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,v=0,o='';for(const x of b){v=(v<<8)|x;bits+=8;while(bits>=5){o+=a[(v>>>(bits-5))&31];bits-=5;}}if(bits)o+=a[(v<<(5-bits))&31];return o};
+const b32d=t=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,v=0,o=[];for(const c of t.replace(/=+$/,'').toUpperCase()){const n=a.indexOf(c);if(n<0)throw Error('Invalid secret');v=(v<<5)|n;bits+=5;if(bits>=8){o.push((v>>>(bits-8))&255);bits-=8;}}return Buffer.from(o)};
+const totp=(secret,counter)=>{const msg=Buffer.alloc(8);msg.writeBigUInt64BE(BigInt(counter));const h=createHmac('sha1',b32d(secret)).update(msg).digest();const o=h[h.length-1]&15;const n=((h[o]&127)<<24)|((h[o+1]&255)<<16)|((h[o+2]&255)<<8)|(h[o+3]&255);return String(n%1000000).padStart(6,'0')};
+const verifyTotp=(secret,code)=>/^\\d{6}$/.test(String(code||''))&&[-1,0,1].some(d=>totp(secret,Math.floor(Date.now()/30000)+d)===String(code));
+const managementTokens=user=>({user,accessToken:signAccess(user),refreshToken:signRefresh(user)});
+
 const optionalAuth = async (req,res,next) => {
   try {
     const token=(req.get('authorization')||'').replace(/^Bearer\\s+/i,'');
@@ -109,19 +116,38 @@ app.post('/api/v1/auth/register', rateLimit({ windowMs: 60*60*1000, limit: 10 })
     throw error;
   }
 }));
-app.post('/api/v1/auth/management-login', rateLimit({ windowMs: 15*60*1000, limit: 5, message:{error:'Too many management sign-in attempts. Please wait 15 minutes.'} }), asyncRoute(async (req,res) => {
-  const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error:'Email/phone and password are required' });
-  const {identifier,password} = parsed.data;
-  const found = await pool.query(
-    "SELECT id,email,phone,full_name,account_type,password_hash,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type IN ('owner','staff') LIMIT 1",
-    [identifier]
-  );
-  if (!found.rowCount || !found.rows[0].is_active || !(await bcrypt.compare(password,found.rows[0].password_hash))) {
-    return res.status(401).json({ error:'Invalid management sign-in details' });
-  }
-  const {password_hash,...user} = found.rows[0];
-  res.json({ user, accessToken:signAccess(user), refreshToken:signRefresh(user) });
+app.post('/api/v1/auth/management-login',rateLimit({windowMs:15*60*1000,limit:5}),asyncRoute(async(req,res)=>{
+ const p=z.object({identifier:z.string().trim().min(3).max(254),password:z.string().min(1).max(128)}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:'Email/phone and password are required'});
+ const q=await pool.query("SELECT id,email,phone,full_name,account_type,password_hash,is_active,two_factor_secret,two_factor_enabled FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type IN ('owner','staff') LIMIT 1",[p.data.identifier]);
+ if(!q.rowCount||!q.rows[0].is_active||!(await bcrypt.compare(p.data.password,q.rows[0].password_hash)))return res.status(401).json({error:'Invalid management sign-in details'});
+ const r=q.rows[0],u={id:r.id,email:r.email,phone:r.phone,full_name:r.full_name,account_type:r.account_type};
+ if(!r.two_factor_enabled){
+  const secret=r.two_factor_secret||base32Encode(randomBytes(20));
+  if(!r.two_factor_secret)await pool.query('UPDATE users SET two_factor_secret=$1 WHERE id=$2',[secret,r.id]);
+  const setupToken=jwt.sign({sub:r.id,purpose:'management-2fa-setup'},refreshSecret,{expiresIn:'10m'});
+  return res.json({twoFactorSetupRequired:true,setupToken,secret});
+ }
+ const challengeToken=jwt.sign({sub:r.id,purpose:'management-2fa-challenge'},refreshSecret,{expiresIn:'5m'});
+ res.json({twoFactorRequired:true,challengeToken});
+}));
+app.post('/api/v1/auth/management-2fa/enable',rateLimit({windowMs:15*60*1000,limit:8}),asyncRoute(async(req,res)=>{
+ const p=z.object({setupToken:z.string().min(20),code:z.string().length(6)}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:'Setup token and six-digit code required'});
+ try{const c=jwt.verify(p.data.setupToken,refreshSecret);if(c.purpose!=='management-2fa-setup')throw Error();
+ const q=await pool.query("SELECT id,email,phone,full_name,account_type,two_factor_secret FROM users WHERE id=$1 AND account_type IN ('owner','staff') AND is_active=TRUE",[c.sub]);
+ if(!q.rowCount||!q.rows[0].two_factor_secret||!verifyTotp(q.rows[0].two_factor_secret,p.data.code))return res.status(401).json({error:'Authenticator code is incorrect'});
+ await pool.query('UPDATE users SET two_factor_enabled=TRUE WHERE id=$1',[c.sub]);return res.json({message:'Two-factor enabled',...managementTokens(q.rows[0])});
+ }catch{return res.status(401).json({error:'Setup session expired. Sign in again.'})}
+}));
+app.post('/api/v1/auth/management-2fa/verify',rateLimit({windowMs:15*60*1000,limit:8}),asyncRoute(async(req,res)=>{
+ const p=z.object({challengeToken:z.string().min(20),code:z.string().length(6)}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:'Challenge token and six-digit code required'});
+ try{const c=jwt.verify(p.data.challengeToken,refreshSecret);if(c.purpose!=='management-2fa-challenge')throw Error();
+ const q=await pool.query("SELECT id,email,phone,full_name,account_type,two_factor_secret FROM users WHERE id=$1 AND account_type IN ('owner','staff') AND is_active=TRUE AND two_factor_enabled=TRUE",[c.sub]);
+ if(!q.rowCount||!verifyTotp(q.rows[0].two_factor_secret,p.data.code))return res.status(401).json({error:'Authenticator code is incorrect'});
+ return res.json(managementTokens(q.rows[0]));
+ }catch{return res.status(401).json({error:'Verification expired. Sign in again.'})}
 }));
 app.post('/api/v1/auth/login', rateLimit({ windowMs: 15*60*1000, limit: 20 }), asyncRoute(async (req,res) => {
   const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
