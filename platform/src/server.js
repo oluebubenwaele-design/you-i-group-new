@@ -59,7 +59,7 @@ app.use((req, res, next) => {
 // compatible with the Workers runtime. Keep the same 64 KB request limit.
 app.use((req, res, next) => {
   const contentType = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  if (contentType !== 'application/json' && !contentType.endsWith('+json')) {
+  if (req.method === 'GET' || req.method === 'HEAD' || (contentType !== 'application/json' && !contentType.endsWith('+json'))) {
     req.body = {};
     return next();
   }
