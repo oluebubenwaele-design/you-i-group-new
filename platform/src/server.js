@@ -158,9 +158,23 @@ app.get('/health', asyncRoute(async (_req,res) => {
   await pool.query('SELECT 1');
   res.json({ status:'ok', service:'you-i-group-platform-api', database:'connected' });
 }));
+const publicCompanyDirectory = [
+  { slug:'structural', name:'STRUCTURAL', summary:'Company workspace. Business scope and service details to be confirmed by management.' },
+  { slug:'sweep-feet-cleaning-services', name:'SWEEP FEET CLEANING SERVICES', summary:'Residential and commercial cleaning, fumigation/pest control, upholstery and rug washing, and cleaning products.' },
+  { slug:'you-and-i-autos', name:'YOU & I AUTOS', summary:'Company workspace. Service and inventory details to be configured by management.' },
+  { slug:'you-and-i-creation', name:'YOU & I CREATION', summary:'Interior design, decoration, 3D visualisation, space planning, renovation and home/interior products.' },
+  { slug:'you-and-i-management', name:'YOU & I MANAGEMENT', summary:'Talent, PR, marketing, branding and digital media.' }
+];
 app.get('/api/v1/companies', asyncRoute(async (_req,res) => {
-  const result = await pool.query('SELECT slug,name,summary FROM companies WHERE is_active=TRUE ORDER BY name');
-  res.json({ companies: result.rows });
+  try {
+    const result = await pool.query('SELECT slug,name,summary FROM companies WHERE is_active=TRUE ORDER BY name');
+    return res.json({ companies: result.rows.length ? result.rows : publicCompanyDirectory });
+  } catch (error) {
+    // The public directory must remain available even if the catalogue database
+    // is temporarily unavailable. Product and order operations still use the DB.
+    console.error('Company directory database lookup failed; serving canonical directory:', error);
+    return res.json({ companies: publicCompanyDirectory, directoryFallback: true });
+  }
 }));
 
 const registerSchema = z.object({
