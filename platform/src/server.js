@@ -186,18 +186,24 @@ app.post('/api/v1/auth/register', rateLimit({ windowMs: 60*60*1000, limit: 10 })
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error:'Invalid registration details', details:parsed.error.flatten() });
   const v = parsed.data;
+  const client = await pool.connect();
   try {
-    const created = await pool.query(
+    await client.query('BEGIN');
+    const created = await client.query(
       `INSERT INTO users(email,phone,password_hash,full_name,account_type)
        VALUES($1,$2,crypt($3,gen_salt('bf',12)),$4,'customer') RETURNING id,email,phone,full_name,account_type`,
       [v.email?.toLowerCase() || null,v.phone || null,v.password,v.fullName]
     );
-    await pool.query('INSERT INTO customer_profiles(user_id) VALUES($1)',[created.rows[0].id]);
+    await client.query('INSERT INTO customer_profiles(user_id) VALUES($1)',[created.rows[0].id]);
+    await client.query('COMMIT');
     const user = created.rows[0];
     res.status(201).json({ user, accessToken:signAccess(user), refreshToken:signRefresh(user) });
   } catch (error) {
+    await client.query('ROLLBACK');
     if (error.code === '23505') return res.status(409).json({ error:'An account with that email or phone already exists' });
     throw error;
+  } finally {
+    client.release();
   }
 }));
 app.post('/api/v1/auth/management-login',rateLimit({windowMs:15*60*1000,limit:5}),asyncRoute(async(req,res)=>{
