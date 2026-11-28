@@ -24,11 +24,9 @@ This is a new platform foundation on its own branch. It does not connect to or r
 ## Management dashboard
 The initial dashboard is in `admin/index.html` and `admin/app.js`. It supports staff sign-in, workspace selection, enquiries, order fulfilment and service-request status management. The customer portal is in `customer/index.html` and `customer/app.js`; it supports customer accounts, browsing published catalogues, cart/order requests, service/booking requests and account history. Set `window.YI_API_URL` before loading either interface when the API is hosted on a different origin. These are starter portals, not the completed management suite.
 
-## Zero-cost deployment path
-- The repository root includes `render.yaml`, which defines a separate Render web service on the free plan for this API. It does not alter or reuse the Zara service.
-- Use a separate Neon free PostgreSQL project for this platform. Do not connect the legacy Zara database.
-- Free hosting can sleep when idle and may have usage limits; it is suitable for a no-cost initial launch, not a guarantee of uninterrupted uptime.
-- The Render blueprint generates independent JWT secrets. `DATABASE_URL` and `CORS_ORIGINS` must be added privately in the Render service environment before the API can start.
+## Deployment
+
+The current production deployment uses Cloudflare Workers Builds from the repository root. Follow [the Cloudflare Workers deployment guide](../docs/CLOUDFLARE_WORKERS_DEPLOYMENT.md). The earlier Render blueprint is retained as historical configuration only; it is not the active deployment path.
 
 ## First-time setup
 1. Create a separate free PostgreSQL project on Neon for this rebuild.
