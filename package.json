@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run check && node scripts/build.mjs",
+    "build": "node scripts/patch-workers-deps.mjs && npm run check && node scripts/build.mjs",
     "deploy": "npm run build && wrangler deploy",
     "preview": "npm run build && wrangler dev",
-    "check": "node --check _worker.js && node --check platform/src/server.js && node --check scripts/build.mjs"
+    "check": "node --check _worker.js && node --check platform/src/server.js && node --check scripts/build.mjs && node --check scripts/patch-workers-deps.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
