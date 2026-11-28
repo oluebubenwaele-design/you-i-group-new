@@ -1,0 +1,26 @@
+name: Platform API checks
+on:
+  push:
+    branches: [platform-rebuild]
+    paths:
+      - 'platform/**'
+      - '.github/workflows/platform-api.yml'
+  pull_request:
+    paths:
+      - 'platform/**'
+      - '.github/workflows/platform-api.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - run: npm run check
+      - run: node --check admin/app.js
+      - run: node --check scripts/create-group-owner.js
