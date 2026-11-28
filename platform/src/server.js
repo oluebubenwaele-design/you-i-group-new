@@ -48,7 +48,7 @@ const b32e=b=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,v=0,o='';fo
 const b32d=t=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,v=0,o=[];for(const c of t.replace(/=+$/,'').toUpperCase()){const n=a.indexOf(c);if(n<0)throw Error('Invalid secret');v=(v<<5)|n;bits+=5;if(bits>=8){o.push((v>>>(bits-8))&255);bits-=8;}}return Buffer.from(o)};
 const totp=(secret,counter)=>{const msg=Buffer.alloc(8);msg.writeBigUInt64BE(BigInt(counter));const h=createHmac('sha1',b32d(secret)).update(msg).digest();const o=h[h.length-1]&15;const n=((h[o]&127)<<24)|((h[o+1]&255)<<16)|((h[o+2]&255)<<8)|(h[o+3]&255);return String(n%1000000).padStart(6,'0')};
 const verifyTotp=(secret,code)=>/^\d{6}$/.test(String(code||''))&&[-1,0,1].some(d=>totp(secret,Math.floor(Date.now()/30000)+d)===String(code));
-const managementTokens=user=>({user,accessToken:signAccess(user),refreshToken:signRefresh(user)});
+const managementTokens=user=>{const {two_factor_secret,...safeUser}=user;return {user:safeUser,accessToken:signAccess(safeUser),refreshToken:signRefresh(safeUser)}};
 
 const optionalAuth = async (req,res,next) => {
   try {
