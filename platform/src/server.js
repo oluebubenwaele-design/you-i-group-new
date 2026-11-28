@@ -148,6 +148,58 @@ app.get('/api/v1/companies/:companySlug/workspace', auth, companyAccess('company
   res.json({ company:req.company, message:'Company workspace access verified' });
 });
 
+
+const serviceRequestSchema = z.object({
+  customerName:z.string().trim().min(2).max(120),
+  phone:z.string().trim().min(7).max(40),
+  serviceType:z.string().trim().min(2).max(120),
+  description:z.string().trim().max(4000).default(''),
+  location:z.object({address:z.string().trim().max(300).default(''),city:z.string().trim().max(100).default(''),state:z.string().trim().max(100).default('')}).default({}),
+  inspectionRequired:z.boolean().default(false)
+});
+app.post('/api/v1/companies/:companySlug/service-requests', rateLimit({windowMs:15*60*1000,limit:20}), asyncRoute(async (req,res) => {
+  const parsed=serviceRequestSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:'Please check the service request details',details:parsed.error.flatten()});
+  const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
+  if(!company.rowCount) return res.status(404).json({error:'Company not found'});
+  const v=parsed.data;
+  const reference='YI-SR-'+randomBytes(5).toString('hex').toUpperCase();
+  const created=await pool.query(
+    `INSERT INTO service_requests(company_id,customer_id,reference,customer_name,phone,service_type,description,service_location,inspection_required)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,reference,status,created_at`,
+    [company.rows[0].id,req.user?.id || null,reference,v.customerName,v.phone,v.serviceType,v.description,JSON.stringify(v.location),v.inspectionRequired]
+  );
+  res.status(201).json({message:'Your service request has been received.',request:created.rows[0]});
+}));
+app.get('/api/v1/companies/:companySlug/catalogue', asyncRoute(async (req,res) => {
+  const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
+  if(!company.rowCount) return res.status(404).json({error:'Company not found'});
+  const [products,services]=await Promise.all([
+    pool.query('SELECT id,sku,name,slug,description,category,price,currency,stock_quantity FROM products WHERE company_id=$1 AND is_published=TRUE ORDER BY category,name',[company.rows[0].id]),
+    pool.query('SELECT id,name,slug,description,starting_price,requires_inspection FROM service_offerings WHERE company_id=$1 AND is_published=TRUE ORDER BY name',[company.rows[0].id])
+  ]);
+  res.json({products:products.rows,services:services.rows});
+}));
+app.get('/api/v1/companies/:companySlug/enquiries', auth, companyAccess('enquiries.manage'), asyncRoute(async (req,res) => {
+  const result=await pool.query(
+    `SELECT id,customer_name,phone,email,enquiry_type,details,location,budget,status,created_at
+     FROM enquiries WHERE company_id=$1 ORDER BY created_at DESC LIMIT 100`,[req.company.id]
+  );
+  res.json({enquiries:result.rows});
+}));
+app.patch('/api/v1/companies/:companySlug/enquiries/:enquiryId', auth, companyAccess('enquiries.manage'), asyncRoute(async (req,res) => {
+  const parsed=z.object({status:z.enum(['new','qualified','contacted','proposal_sent','converted','closed'])}).safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:'Invalid enquiry status'});
+  const updated=await pool.query(
+    'UPDATE enquiries SET status=$1,updated_at=NOW() WHERE id=$2 AND company_id=$3 RETURNING id,status,updated_at',
+    [parsed.data.status,req.params.enquiryId,req.company.id]
+  );
+  if(!updated.rowCount) return res.status(404).json({error:'Enquiry not found'});
+  await pool.query('INSERT INTO activity_log(company_id,actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5,$6)',
+    [req.company.id,req.user.id,'enquiry.status_changed','enquiry',req.params.enquiryId,JSON.stringify({status:parsed.data.status})]);
+  res.json({enquiry:updated.rows[0]});
+}));
+
 app.use((err,_req,res,_next) => {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
