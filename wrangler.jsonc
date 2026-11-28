@@ -4,6 +4,8 @@
   "pages_build_output_dir": ".",
   "compatibility_date": "2026-11-28",
   "compatibility_flags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "enable_nodejs_http_modules",
+    "enable_nodejs_http_server_modules"
   ]
 }
