@@ -21,6 +21,39 @@ footer{background:#050608;border-top:1px solid #a67c2b}.footer-main{display:grid
 @media(max-width:1000px){.nav-links{gap:13px}.nav-links a{font-size:10px}.brand-title{font-size:20px}.brand-title small{font-size:14px}.company-card{height:280px}.card-copy h3{font-size:14px}.card-copy p{font-size:10px}.footer-main{grid-template-columns:1fr 2fr}.social{grid-column:1/-1;text-align:center}}
 @media(max-width:720px){.container{width:calc(100% - 30px)}header{height:78px}.brand{gap:10px}.brand-icon{width:55px;height:53px;font-size:28px}.brand-title{font-size:17px}.brand-title small{font-size:12px}.menu{display:block}.nav-cta{display:none}.nav-links{display:none;position:absolute;top:78px;left:0;right:0;background:#080b11;padding:22px 25px;flex-direction:column;align-items:flex-start;gap:19px}.nav-links.open{display:flex}.nav-links a{font-size:13px}.hero{min-height:565px;padding:120px 0 80px;background-position:58% center}.hero-copy{max-width:90%}.hero h1{font-size:55px}.hero h2{font-size:27px}.hero p{font-size:13px}.section-title{font-size:13px;letter-spacing:5px;margin:6px 0 12px}.company-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.company-card{height:270px}.company-card:last-child{grid-column:1/-1;width:calc(50% - 5px);justify-self:center}.about{padding:27px 0}.about-layout{grid-template-columns:1fr;gap:20px}.about-copy{padding:0 8px}.about-copy h2{font-size:24px}.values{padding:14px 0 5px;border-left:0;border-top:1px solid var(--gold);grid-template-columns:repeat(2,1fr);gap:22px}.value .symbol{font-size:30px}.value p{font-size:12px}.partner{grid-template-columns:1fr}.partner-photo{min-height:155px;clip-path:none}.partner-content{padding:22px 20px;flex-wrap:wrap}.partner-copy h2{font-size:21px}.partner-copy p{font-size:11px}.footer-main{grid-template-columns:1fr;text-align:center;padding:22px 0}.footer-main .brand{justify-content:center}.footer-nav{flex-wrap:wrap;gap:10px}.footer-nav a{padding-right:10px}.social{grid-column:auto}.copyright{flex-direction:column;text-align:center;gap:9px;font-size:10px}}
 @media(max-width:380px){.company-card{height:245px}.card-copy h3{font-size:12px}.card-copy p{font-size:9px}.hero h1{font-size:46px}}
+
+/* Refined mobile company showcase */
+.company-card{isolation:isolate;transition:transform .25s ease,border-color .25s ease}
+.company-card>img{transition:transform .45s ease}
+.company-card:hover>img{transform:scale(1.045)}
+.company-card:after{inset:38% 0 0;background:linear-gradient(180deg,transparent 0%,#050608a8 34%,#050608f7 100%)}
+.card-copy{bottom:17px}
+.mini-mark{margin-bottom:5px;letter-spacing:1px}
+.card-copy h3{letter-spacing:.35px}
+.card-copy p{color:#e6e1d8}
+@media(max-width:720px){
+  .companies{padding:20px 0 8px}
+  .section-title{font-size:14px;letter-spacing:5px;margin:0 0 16px}
+  .company-grid{gap:13px}
+  .company-card{height:258px;border-radius:13px}
+  .company-card:after{inset:34% 0 0;background:linear-gradient(180deg,transparent 0%,#0506089c 34%,#050608f8 100%)}
+  .card-copy{left:9px;right:9px;bottom:13px}
+  .mini-mark{font-size:23px;margin-bottom:3px}
+  .card-copy h3{font-size:14px;line-height:1.12;margin:2px 0 6px}
+  .card-copy p{font-size:10px;line-height:1.35;min-height:28px;margin-bottom:9px}
+  .card-link{font-size:10px;padding:7px 12px}
+  .company-card:last-child{grid-column:1/-1;width:100%;height:190px;justify-self:stretch}
+  .company-card:last-child>img{width:48%;height:100%;right:auto;object-fit:cover}
+  .company-card:last-child:after{inset:0 0 0 28%;background:linear-gradient(90deg,transparent 0%,#050608a8 28%,#050608f8 58%)}
+  .company-card:last-child .card-copy{left:47%;right:10px;top:50%;bottom:auto;transform:translateY(-50%)}
+}
+@media(max-width:380px){
+  .company-card{height:238px}
+  .card-copy h3{font-size:12px}
+  .card-copy p{font-size:9px}
+  .company-card:last-child{height:178px}
+}
+
 </style>
 </head>
 <body>
@@ -29,7 +62,7 @@ footer{background:#050608;border-top:1px solid #a67c2b}.footer-main{display:grid
 <section class="hero"><div class="container"><div class="hero-copy"><div class="eyebrow">INNOVATION · EXCELLENCE · GROWTH</div><h1>YOU & I</h1><h2>GROUP OF COMPANIES</h2><div class="tagline">Building a Greater Tomorrow</div><p>A diversified group committed to delivering innovative solutions, premium services and exceptional value across multiple industries.</p><a class="outline-btn" href="#companies">Explore Our Companies&nbsp; →</a></div></div></section>
 <section class="companies" id="companies"><div class="container"><h2 class="section-title">OUR COMPANIES</h2><div class="company-grid">
 <article class="company-card"><img src="IMG_8894.jpeg" alt="Elegant living room interior"><div class="card-copy"><div class="mini-mark">Y&I</div><h3>YOU & I<br>CREATION</h3><p>Interior Design · Decoration<br>& 3D Visualization</p><a class="card-link" href="#contact">Discover More →</a></div></article>
-<article class="company-card"><img src="IMG_9886.jpeg" alt="Modern commercial building"><div class="card-copy"><div class="mini-mark">Y&I</div><h3>YOU & I<br>MANAGEMENT</h3><p>Property & Business<br>Management</p><a class="card-link" href="#contact">Discover More →</a></div></article>
+<article class="company-card"><img src="IMG_9886.jpeg" alt="Modern commercial building"><div class="card-copy"><div class="mini-mark">Y&I</div><h3>YOU & I<br>MANAGEMENT</h3><p>Talent · PR · Marketing<br>Branding & Digital Media</p><a class="card-link" href="#contact">Discover More →</a></div></article>
 <article class="company-card"><img src="IMG_7043.jpeg" alt="Professional cleaning supplies"><div class="card-copy"><div class="mini-mark">✦</div><h3>SWEEP FEET</h3><p>Cleaning Services<br>Clean Spaces. Healthy Living.</p><a class="card-link" href="#contact">Discover More →</a></div></article>
 <article class="company-card"><img src="IMG_9850.jpeg" alt="Luxury black car"><div class="card-copy"><div class="mini-mark">━</div><h3>YOU & I<br>AUTOS</h3><p>Drive Excellence.</p><a class="card-link" href="#contact">Discover More →</a></div></article>
 <article class="company-card"><img src="00143994-AA71-4BCB-91B2-38AECCFBC6F2.png" alt="Building under construction"><div class="card-copy"><div class="mini-mark">▥</div><h3>STRUCTURAL</h3><p>Build Today. Last Tomorrow.</p><a class="card-link" href="#contact">Discover More →</a></div></article>
