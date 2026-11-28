@@ -19,19 +19,19 @@ This is a new platform foundation on its own branch. It does not connect to or r
 - Staff workflows: company-scoped order fulfilment updates, service-request review, inspection scheduling, quotation and project status updates.
 - Authenticated company workspace and enquiry management.
 - Enquiry status changes are recorded in the activity log.
-- Security baseline: password hashing, short-lived access tokens, rate limits, input validation, security headers and production CORS allowlisting.
+- Security baseline: password hashing, short-lived access tokens, mandatory TOTP two-factor authentication for management accounts, rate limits, input validation, security headers and production CORS allowlisting.
 
 ## Management dashboard
 The initial dashboard is in `admin/index.html` and `admin/app.js`. It supports staff sign-in, workspace selection, enquiries, order fulfilment and service-request status management. The customer portal is in `customer/index.html` and `customer/app.js`; it supports customer accounts, browsing published catalogues, cart/order requests, service/booking requests and account history. Set `window.YI_API_URL` before loading either interface when the API is hosted on a different origin. These are starter portals, not the completed management suite.
 
 ## First-time setup
 1. Create a new PostgreSQL database dedicated to this rebuild.
-2. Apply migrations in numerical order from `db/migrations/`.
+2. The API startup applies numbered migrations automatically and records them in `schema_migrations`.
 3. Copy `.env.example` to `.env`; set database URL and two independent random JWT secrets of at least 32 characters.
 4. Set `CORS_ORIGINS` to the exact website/dashboard origins. It is mandatory in production.
 5. Install dependencies with `npm install`.
 6. Create the first group owner once: set `OWNER_NAME`, `OWNER_EMAIL` or `OWNER_PHONE`, and a strong `OWNER_PASSWORD` in the private environment, then run `npm run owner:create`. Remove the one-time owner variables after provisioning.
-7. Start the API with `npm run dev`.
+7. Start the API with `npm run dev` (the production `npm start` command runs migrations first).
 
 Never commit real credentials or put secrets in browser code. Do not use the old Zara database or API for this rebuild.
 
@@ -46,3 +46,6 @@ No unconfirmed service catalogue is seeded for YOU & I AUTOS or STRUCTURAL.
 
 ## Remaining build
 Payment-provider integration and verified payment webhooks, inventory reservation/deduction after payment, delivery tracking UI, full booking calendar, support inbox, notifications, media storage, staff provisioning UI, reporting, production deployment and mobile applications are not yet complete. Order requests can be created, but payment is not collected. Payment, messaging and hosting services must be selected and any costs approved before paid provisioning.
+
+
+Management sign-in: all owner/staff accounts must enrol an authenticator app at first login. Every later management login requires a six-digit TOTP code. Customer login cannot authenticate management accounts. Management access tokens are held in memory by the dashboard and are not persisted in browser storage.
