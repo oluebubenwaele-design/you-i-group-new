@@ -153,7 +153,7 @@ app.post('/api/v1/auth/login', rateLimit({ windowMs: 15*60*1000, limit: 20 }), a
   const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error:'Email/phone and password are required' });
   const {identifier,password} = parsed.data;
-  const found = await pool.query('SELECT id,email,phone,full_name,account_type,password_hash,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type='customer' LIMIT 1',[identifier]);
+  const found = await pool.query("SELECT id,email,phone,full_name,account_type,password_hash,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type='customer' LIMIT 1",[identifier]);
   if (!found.rowCount || !found.rows[0].is_active || !(await bcrypt.compare(password,found.rows[0].password_hash))) {
     return res.status(401).json({ error:'Invalid login details' });
   }
