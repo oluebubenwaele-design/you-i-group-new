@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node scripts/migrate.js && node src/server.js",
     "dev": "node --watch src/server.js",
     "check": "node --check src/server.js",
     "owner:create": "node scripts/create-group-owner.js"
