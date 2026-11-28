@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "deploy": "npm run build && wrangler deploy --config wrangler.worker.json",
-    "preview": "npm run build && wrangler dev --config wrangler.worker.json",
+    "deploy": "npm run build && wrangler deploy",
+    "preview": "npm run build && wrangler dev",
     "check": "node --check _worker.js && node --check platform/src/server.js && node --check scripts/build.mjs"
   },
   "dependencies": {
