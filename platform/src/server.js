@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import { z } from 'zod';
@@ -187,12 +186,11 @@ app.post('/api/v1/auth/register', rateLimit({ windowMs: 60*60*1000, limit: 10 })
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error:'Invalid registration details', details:parsed.error.flatten() });
   const v = parsed.data;
-  const passwordHash = await bcrypt.hash(v.password, 12);
   try {
     const created = await pool.query(
       `INSERT INTO users(email,phone,password_hash,full_name,account_type)
-       VALUES($1,$2,$3,$4,'customer') RETURNING id,email,phone,full_name,account_type`,
-      [v.email?.toLowerCase() || null,v.phone || null,passwordHash,v.fullName]
+       VALUES($1,$2,crypt($3,gen_salt('bf',12)),$4,'customer') RETURNING id,email,phone,full_name,account_type`,
+      [v.email?.toLowerCase() || null,v.phone || null,v.password,v.fullName]
     );
     await pool.query('INSERT INTO customer_profiles(user_id) VALUES($1)',[created.rows[0].id]);
     const user = created.rows[0];
@@ -205,8 +203,8 @@ app.post('/api/v1/auth/register', rateLimit({ windowMs: 60*60*1000, limit: 10 })
 app.post('/api/v1/auth/management-login',rateLimit({windowMs:15*60*1000,limit:5}),asyncRoute(async(req,res)=>{
  const p=z.object({identifier:z.string().trim().min(3).max(254),password:z.string().min(1).max(128)}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:'Email/phone and password are required'});
- const q=await pool.query("SELECT id,email,phone,full_name,account_type,password_hash,is_active,two_factor_secret,two_factor_enabled FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type IN ('owner','staff') LIMIT 1",[p.data.identifier]);
- if(!q.rowCount||!q.rows[0].is_active||!(await bcrypt.compare(p.data.password,q.rows[0].password_hash)))return res.status(401).json({error:'Invalid management sign-in details'});
+ const q=await pool.query("SELECT id,email,phone,full_name,account_type,is_active,two_factor_secret,two_factor_enabled FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type IN ('owner','staff') AND password_hash=crypt($2,password_hash) LIMIT 1",[p.data.identifier,p.data.password]);
+ if(!q.rowCount||!q.rows[0].is_active)return res.status(401).json({error:'Invalid management sign-in details'});
  const r=q.rows[0],u={id:r.id,email:r.email,phone:r.phone,full_name:r.full_name,account_type:r.account_type};
  if(!r.two_factor_enabled){
   const secret=r.two_factor_secret||b32e(randomBytes(20));
@@ -239,11 +237,11 @@ app.post('/api/v1/auth/login', rateLimit({ windowMs: 15*60*1000, limit: 20 }), a
   const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error:'Email/phone and password are required' });
   const {identifier,password} = parsed.data;
-  const found = await pool.query("SELECT id,email,phone,full_name,account_type,password_hash,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type='customer' LIMIT 1",[identifier]);
-  if (!found.rowCount || !found.rows[0].is_active || !(await bcrypt.compare(password,found.rows[0].password_hash))) {
+  const found = await pool.query("SELECT id,email,phone,full_name,account_type,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type='customer' AND password_hash=crypt($2,password_hash) LIMIT 1",[identifier,password]);
+  if (!found.rowCount || !found.rows[0].is_active) {
     return res.status(401).json({ error:'Invalid login details' });
   }
-  const {password_hash,...user} = found.rows[0];
+  const user = found.rows[0];
   res.json({ user, accessToken:signAccess(user), refreshToken:signRefresh(user) });
 }));
 app.post('/api/v1/auth/refresh', asyncRoute(async (req,res) => {
