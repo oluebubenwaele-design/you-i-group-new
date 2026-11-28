@@ -14,7 +14,7 @@ for (const key of required) if (!process.env[key]) throw new Error(`${key} is re
 if (process.env.JWT_ACCESS_SECRET.length < 32 || process.env.JWT_REFRESH_SECRET.length < 32) {
   throw new Error('JWT secrets must each be at least 32 characters');
 }
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined });
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
