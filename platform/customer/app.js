@@ -9,7 +9,28 @@ function setMode(mode){state.mode=mode;$("nameField").classList.toggle("hidden",
 function showAuth(){ $("authPanel").classList.remove("hidden");$("portal").classList.add("hidden");$("signOut").classList.add("hidden");$("headerAccount").textContent=""}
 function showPortal(){ $("authPanel").classList.add("hidden");$("portal").classList.remove("hidden");$("signOut").classList.remove("hidden");const name=state.user?.full_name||"Customer";$("headerAccount").textContent=name;$("welcomeTitle").textContent="Welcome, "+name.split(" ")[0];showTab("shop")}
 function clearSession(){state.accessToken=null;state.refreshToken=null;state.user=null;sessionStorage.removeItem("yi_customer_token");localStorage.removeItem("yi_customer_refresh_token")}
-async function refreshSession(){const old=state.refreshToken;if(!old)return false;let response;try{response=await fetch(API+"/api/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({refreshToken:old}),cache:"no-store"})}catch{return false}const data=await response.json().catch(()=>({}));if(!response.ok||!data.accessToken||!data.refreshToken){if((response.status===400||response.status===401||response.status===403)&&state.refreshToken===old)clearSession();return false}if(state.refreshToken!==old)return Boolean(state.accessToken);state.accessToken=data.accessToken;state.refreshToken=data.refreshToken;sessionStorage.setItem("yi_customer_token",data.accessToken);localStorage.setItem("yi_customer_refresh_token",data.refreshToken);return true}
+let refreshPromise=null;
+function refreshSession(){
+ if(refreshPromise)return refreshPromise;
+ const task=(async()=>{
+  const old=state.refreshToken;
+  if(!old)return false;
+  let response;
+  try{response=await fetch(API+"/api/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({refreshToken:old}),cache:"no-store"})}catch{return false}
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.accessToken||!data.refreshToken){
+   if((response.status===400||response.status===401||response.status===403)&&state.refreshToken===old)clearSession();
+   return false;
+  }
+  if(state.refreshToken!==old)return Boolean(state.accessToken);
+  state.accessToken=data.accessToken;state.refreshToken=data.refreshToken;
+  sessionStorage.setItem("yi_customer_token",data.accessToken);
+  localStorage.setItem("yi_customer_refresh_token",data.refreshToken);
+  return true;
+ })();
+ refreshPromise=task.finally(()=>{refreshPromise=null});
+ return refreshPromise;
+}
 async function request(path,{method="GET",body,auth=true,retry=true}={}){const headers={"Accept":"application/json"};if(body!==undefined)headers["Content-Type"]="application/json";if(auth&&state.accessToken)headers.Authorization="Bearer "+state.accessToken;let response;try{response=await fetch(API+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"})}catch{throw new Error("We couldn’t connect. Check your internet connection and try again.")}if(response.status===401&&auth&&retry&&await refreshSession())return request(path,{method,body,auth,retry:false});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!response.ok){const messages={400:"Please check the information you entered and try again.",401:"Your session has expired. Please sign in again.",403:"You don’t have permission to complete this action.",404:"We couldn’t find what you requested.",409:"This item is no longer available. Please refresh and try again.",429:"Too many attempts. Please wait a little and try again."};const error=new Error(data.error||messages[response.status]||(response.status>=500?"We’re having a temporary issue. Please try again shortly.":"We couldn’t complete that request."));error.status=response.status;throw error}return data}
 function setBusy(button,busy,label){if(!button)return;button.disabled=busy;if(busy){button.dataset.originalLabel=button.textContent;button.textContent=label||"Please wait…"}else if(button.dataset.originalLabel){button.textContent=button.dataset.originalLabel;delete button.dataset.originalLabel}}
 async function loadBusinessDirectory(){const select=$("company");select.disabled=true;select.innerHTML='<option value="">Loading businesses…</option>';try{const data=await request("/api/v1/companies",{auth:false});const list=Array.isArray(data)?data:data.companies;if(!Array.isArray(list)||!list.length)throw new Error("No businesses are available at the moment.");state.companies=list;select.innerHTML=list.map(c=>'<option value="'+escapeHtml(c.slug)+'">'+escapeHtml(c.name)+'</option>').join("");select.disabled=false;state.companySlug=state.companySlug&&list.some(c=>c.slug===state.companySlug)?state.companySlug:list[0].slug;select.value=state.companySlug;await loadCatalogue()}catch(error){select.disabled=true;select.innerHTML='<option value="">Business list temporarily unavailable</option>';$("products").innerHTML='<div class="empty-state">Your account is still signed in, but the business list is temporarily unavailable.<br><button class="button button-outline" type="button" data-retry-businesses>Try loading businesses again</button></div>';$("serviceCatalogue").innerHTML='<div class="empty-state">Service information will appear when the business list is available.</div>';$("products").querySelector("[data-retry-businesses]")?.addEventListener("click",loadBusinessDirectory);console.warn("Business directory load failed:",error)}}
