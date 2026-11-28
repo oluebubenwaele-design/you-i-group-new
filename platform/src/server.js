@@ -43,6 +43,16 @@ const auth = async (req,res,next) => {
     next();
   } catch { return res.status(401).json({ error: 'Invalid or expired access token' }); }
 };
+const optionalAuth = async (req,res,next) => {
+  try {
+    const token=(req.get('authorization')||'').replace(/^Bearer\\s+/i,'');
+    if(!token) return next();
+    const claims=jwt.verify(token,accessSecret);
+    const result=await pool.query('SELECT id,email,phone,full_name,account_type,is_active FROM users WHERE id=$1',[claims.sub]);
+    if(!result.rowCount||!result.rows[0].is_active) return res.status(401).json({error:'Account unavailable'});
+    req.user=result.rows[0];next();
+  } catch { return res.status(401).json({error:'Invalid or expired access token'}); }
+};
 const companyAccess = permission => async (req,res,next) => {
   try {
     const company = await pool.query(
@@ -131,7 +141,7 @@ const enquirySchema = z.object({
   location:z.string().trim().max(250).default(''),
   budget:z.number().nonnegative().optional()
 });
-app.post('/api/v1/companies/:companySlug/enquiries', rateLimit({windowMs:15*60*1000,limit:25}), asyncRoute(async (req,res) => {
+app.post('/api/v1/companies/:companySlug/enquiries', optionalAuth, rateLimit({windowMs:15*60*1000,limit:25}), asyncRoute(async (req,res) => {
   const parsed = enquirySchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({error:'Please check the enquiry details',details:parsed.error.flatten()});
   const company = await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
@@ -158,7 +168,7 @@ const serviceRequestSchema = z.object({
   location:z.object({address:z.string().trim().max(300).default(''),city:z.string().trim().max(100).default(''),state:z.string().trim().max(100).default('')}).default({}),
   inspectionRequired:z.boolean().default(false)
 });
-app.post('/api/v1/companies/:companySlug/service-requests', rateLimit({windowMs:15*60*1000,limit:20}), asyncRoute(async (req,res) => {
+app.post('/api/v1/companies/:companySlug/service-requests', optionalAuth, rateLimit({windowMs:15*60*1000,limit:20}), asyncRoute(async (req,res) => {
   const parsed=serviceRequestSchema.safeParse(req.body);
   if(!parsed.success) return res.status(400).json({error:'Please check the service request details',details:parsed.error.flatten()});
   const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
@@ -272,7 +282,7 @@ const bookingSchema=z.object({
   location:z.object({address:z.string().trim().max(300).default(''),city:z.string().trim().max(100).default(''),state:z.string().trim().max(100).default('')}).default({}),
   notes:z.string().trim().max(2000).default('')
 });
-app.post('/api/v1/companies/:companySlug/bookings',rateLimit({windowMs:15*60*1000,limit:20}),asyncRoute(async(req,res)=>{
+app.post('/api/v1/companies/:companySlug/bookings',optionalAuth,rateLimit({windowMs:15*60*1000,limit:20}),asyncRoute(async(req,res)=>{
   const parsed=bookingSchema.safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:'Please check the booking details',details:parsed.error.flatten()});
   const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
