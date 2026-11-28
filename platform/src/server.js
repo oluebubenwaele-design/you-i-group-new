@@ -55,7 +55,41 @@ app.use((req, res, next) => {
     return done(new Error('Origin not allowed'));
   }})(req, res, next);
 });
-app.use(express.json({ limit: '64kb' }));
+// Parse JSON without body-parser/iconv-lite, whose Node stream bridge is not
+// compatible with the Workers runtime. Keep the same 64 KB request limit.
+app.use((req, res, next) => {
+  const contentType = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json' && !contentType.endsWith('+json')) {
+    req.body = {};
+    return next();
+  }
+  let raw = '';
+  let size = 0;
+  let tooLarge = false;
+  req.setEncoding('utf8');
+  req.on('data', chunk => {
+    size += new TextEncoder().encode(chunk).length;
+    if (size > 64 * 1024) {
+      tooLarge = true;
+      return;
+    }
+    raw += chunk;
+  });
+  req.on('end', () => {
+    if (tooLarge) return res.status(413).json({ error: 'Request body is too large' });
+    if (!raw.trim()) {
+      req.body = {};
+      return next();
+    }
+    try {
+      req.body = JSON.parse(raw);
+      return next();
+    } catch {
+      return res.status(400).json({ error: 'Invalid JSON request body' });
+    }
+  });
+  req.on('error', next);
+});
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, standardHeaders: true, legacyHeaders: false }));
 
 const accessSecret = process.env.JWT_ACCESS_SECRET;
