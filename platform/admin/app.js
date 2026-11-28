@@ -1,6 +1,6 @@
 const API=(window.YI_API_URL||'').replace(/\/$/,'');
 const $=id=>document.getElementById(id);
-let token=null;
+let token=null,challengeToken=null,setupToken=null;
 let companies=[];
 async function request(path,options={}){const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Request failed');return data}
 function showDashboard(){ $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden')}
@@ -15,7 +15,8 @@ function showPanel(which){['enquiries','orders','requests'].forEach(x=>$(x+'Pane
 $('tabEnquiries').onclick=()=>showPanel('enquiries');$('tabOrders').onclick=()=>showPanel('orders');$('tabRequests').onclick=()=>showPanel('requests');
 
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('loginForm').addEventListener('submit',async event=>{event.preventDefault();$('loginError').textContent='';try{const result=await request('/api/v1/auth/management-login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});if(!['owner','staff'].includes(result.user.account_type))throw new Error('This account is not authorised for management access');token=result.accessToken;showDashboard();await loadCompanies()}catch(error){$('loginError').textContent=error.message}});
+$('loginForm').addEventListener('submit',async event=>{event.preventDefault();$('loginError').textContent='';$('twoFactorHelp').textContent='';try{const result=await request('/api/v1/auth/management-login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});if(result.twoFactorSetupRequired){setupToken=result.setupToken;$('twoFactorHelp').textContent='Set up Google Authenticator or Microsoft Authenticator. Enter this setup key into the app: '+result.secret;$('twoFactorPanel').classList.remove('hidden');$('twoFactorCode').focus();return;}if(result.twoFactorRequired){challengeToken=result.challengeToken;$('twoFactorHelp').textContent='Enter the six-digit code from your authenticator app.';$('twoFactorPanel').classList.remove('hidden');$('twoFactorCode').focus();return;}throw new Error('Two-factor verification is required');}catch(error){$('loginError').textContent=error.message}});
+$('twoFactorForm').addEventListener('submit',async event=>{event.preventDefault();$('loginError').textContent='';try{const code=$('twoFactorCode').value.trim();const result=setupToken?await request('/api/v1/auth/management-2fa/enable',{method:'POST',body:JSON.stringify({setupToken,code})}):await request('/api/v1/auth/management-2fa/verify',{method:'POST',body:JSON.stringify({challengeToken,code})});token=result.accessToken;setupToken=null;challengeToken=null;showDashboard();await loadCompanies()}catch(error){$('loginError').textContent=error.message}});
 $('companySelect').addEventListener('change',loadWorkspace);
 $('logout').addEventListener('click',()=>{token=null;showLogin()});
 showLogin();
