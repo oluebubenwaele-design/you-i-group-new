@@ -487,6 +487,18 @@ app.patch('/api/v1/companies/:companySlug/service-requests/:requestId',auth,comp
 }));
 
 
+app.get('/api/v1/companies/:companySlug/products',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    'SELECT id,sku,name,slug,description,category,price,currency,stock_quantity,is_published,created_at FROM products WHERE company_id=$1 ORDER BY created_at DESC',
+    [req.company.id]);
+  res.json({products:result.rows});
+}));
+app.get('/api/v1/companies/:companySlug/service-offerings',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    'SELECT id,name,slug,description,starting_price,requires_inspection,is_published,created_at FROM service_offerings WHERE company_id=$1 ORDER BY created_at DESC',
+    [req.company.id]);
+  res.json({services:result.rows});
+}));
 const productInput=z.object({
   sku:z.string().trim().max(80).optional(),name:z.string().trim().min(2).max(180),
   slug:z.string().trim().min(2).max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -534,6 +546,21 @@ app.post('/api/v1/companies/:companySlug/service-offerings',auth,companyAccess('
     res.status(201).json({service:result.rows[0]});
   }catch(error){if(error.code==='23505')return res.status(409).json({error:'A service with this URL name already exists'});throw error;}
 }));
+app.patch('/api/v1/companies/:companySlug/service-offerings/:serviceId',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const parsed=serviceInput.partial().safeParse(req.body);
+  if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:'Provide valid service fields'});
+  const v=parsed.data;
+  const updated=await pool.query(
+    `UPDATE service_offerings SET name=COALESCE($1,name),slug=COALESCE($2,slug),description=COALESCE($3,description),
+      starting_price=CASE WHEN $4 THEN $5 ELSE starting_price END,
+      requires_inspection=COALESCE($6,requires_inspection),is_published=COALESCE($7,is_published),updated_at=NOW()
+     WHERE id=$8 AND company_id=$9 RETURNING id,name,slug,starting_price,requires_inspection,is_published`,
+    [v.name??null,v.slug??null,v.description??null,Object.hasOwn(v,'startingPrice'),v.startingPrice??null,
+     v.requiresInspection??null,v.isPublished??null,req.params.serviceId,req.company.id]);
+  if(!updated.rowCount)return res.status(404).json({error:'Service offering not found'});
+  res.json({service:updated.rows[0]});
+}));
+
 
 app.use((err,_req,res,_next) => {
   const status = err.status || 500;
