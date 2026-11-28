@@ -49,19 +49,19 @@ app.set('trust proxy', 1);
 app.use(helmet());
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
 app.use((req, res, next) => {
+  const origin = req.get('origin');
+  // Same-origin browser requests do not need CORS headers. In particular,
+  // never turn an origin mismatch into an application HTTP 500: browsers
+  // enforce CORS themselves when a cross-origin response lacks permission.
+  if (!origin) return next();
   const requestHost = req.get('host');
-  return cors({ origin(origin, done) {
-    if (!origin) return done(null, true);
-    // Cloudflare terminates HTTPS before forwarding requests to the Node
-    // compatibility runtime, so req.protocol may be "http" even when the
-    // browser is on the same HTTPS Worker origin. Compare the host instead.
-    try {
-      const parsedOrigin = new URL(origin);
-      if (parsedOrigin.host === requestHost) return done(null, true);
-    } catch {}
-    if (allowedOrigins.includes(origin)) return done(null, true);
-    return done(new Error('Origin not allowed'));
-  }})(req, res, next);
+  let isAllowed = allowedOrigins.includes(origin);
+  try {
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.host === requestHost) isAllowed = true;
+  } catch {}
+  if (!isAllowed) return next();
+  return cors({ origin: true })(req, res, next);
 });
 // Parse JSON without body-parser/iconv-lite, whose Node stream bridge is not
 // compatible with the Workers runtime. Keep the same 64 KB request limit.
