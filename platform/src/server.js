@@ -55,6 +55,7 @@ const optionalAuth = async (req,res,next) => {
 };
 const companyAccess = permission => async (req,res,next) => {
   try {
+    if (!['owner','staff'].includes(req.user.account_type)) return res.status(403).json({ error: 'Management account required' });
     const company = await pool.query(
       `SELECT c.id,c.slug,c.name,r.key AS role_key, bool_or(p.key=$3) AS allowed
        FROM companies c
@@ -107,6 +108,20 @@ app.post('/api/v1/auth/register', rateLimit({ windowMs: 60*60*1000, limit: 10 })
     if (error.code === '23505') return res.status(409).json({ error:'An account with that email or phone already exists' });
     throw error;
   }
+}));
+app.post('/api/v1/auth/management-login', rateLimit({ windowMs: 15*60*1000, limit: 5, message:{error:'Too many management sign-in attempts. Please wait 15 minutes.'} }), asyncRoute(async (req,res) => {
+  const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error:'Email/phone and password are required' });
+  const {identifier,password} = parsed.data;
+  const found = await pool.query(
+    "SELECT id,email,phone,full_name,account_type,password_hash,is_active FROM users WHERE (lower(email)=lower($1) OR phone=$1) AND account_type IN ('owner','staff') LIMIT 1",
+    [identifier]
+  );
+  if (!found.rowCount || !found.rows[0].is_active || !(await bcrypt.compare(password,found.rows[0].password_hash))) {
+    return res.status(401).json({ error:'Invalid management sign-in details' });
+  }
+  const {password_hash,...user} = found.rows[0];
+  res.json({ user, accessToken:signAccess(user), refreshToken:signRefresh(user) });
 }));
 app.post('/api/v1/auth/login', rateLimit({ windowMs: 15*60*1000, limit: 20 }), asyncRoute(async (req,res) => {
   const parsed = z.object({ identifier:z.string().trim().min(3).max(254), password:z.string().min(1).max(128) }).safeParse(req.body);
