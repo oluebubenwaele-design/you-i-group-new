@@ -48,9 +48,9 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet());
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
-if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) throw new Error('CORS_ORIGINS must be configured in production');
 app.use(cors({ origin(origin, done) {
-  if (!origin || allowedOrigins.includes(origin)) return done(null, true);
+  const sameOrigin = origin && origin === `${req.protocol}://${req.get('host')}`;
+  if (!origin || sameOrigin || allowedOrigins.includes(origin)) return done(null, true);
   return done(new Error('Origin not allowed'));
 }}));
 app.use(express.json({ limit: '64kb' }));
