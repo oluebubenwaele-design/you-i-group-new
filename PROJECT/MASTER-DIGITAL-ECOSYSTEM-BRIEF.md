@@ -216,3 +216,52 @@ Automated unit/integration/end-to-end tests, security checks, performance and ac
 ## 14. Project governance
 
 Maintain a visible implementation checklist and decision log. Every feature should be marked as planned, in progress, implemented, tested or blocked. Distinguish free capabilities from recurring/transactional costs. Ask the user before spending money, changing the approved public design, activating production payments or deploying.
+
+## 15. Confirmed customer journey decisions (28 November 2026)
+
+These decisions take precedence over any earlier generic portal assumptions in this brief.
+
+### Homepage is the entry point
+- Preserve the existing approved group homepage exactly in its branding, layout, identity and visual design.
+- The five existing business introduction sections/cards, including their pictures and introductory text, are the primary entry points. Clicking the picture, card or its call-to-action opens that specific business environment.
+- Do not make customers sign in just to enter a business, browse offerings, place an order or track an order.
+
+### Product orders
+- Product-selling businesses take orders directly on their business website environment.
+- Customers can browse products, open product details, add items to a business-specific cart, inspect and edit the cart, then proceed to checkout.
+- Checkout captures contact and delivery information and uses the approved payment gateway when enabled.
+- Customers receive a unique order reference and a secure tracking credential/link.
+- Customers can track an order without signing in, using the order reference plus a separate secure verification credential. Public tracking must reveal only customer-safe order progress, never private address/payment data.
+- Customers who voluntarily create an account can see all their orders across businesses in one place.
+- If customers have shopping or checkout trouble, provide that business's WhatsApp contact and group live support chat.
+
+### Service bookings
+- For services that require a discussion, inspection, site visit or quotation before work can be priced, the primary **Book this service** action opens the relevant business's own WhatsApp number immediately.
+- Generate a prefilled WhatsApp message identifying the business and selected service, with an optional editable enquiry prompt. Do not force the customer through product checkout or a customer-account sign-in to book.
+- The business team takes over the conversation, arranges inspection/consultation, assesses the requirement, prepares the quotation and agrees payment and service arrangements directly with the customer.
+- Each company's WhatsApp number is managed in its company settings. Never invent or hard-code unconfirmed numbers.
+- Live chat remains a separate group customer-support channel and must route a conversation to the correct business.
+
+### Business-specific commercial models
+- YOU & I CREATION: hybrid product shopping and inspection/quotation-led interior services.
+- YOU & I MANAGEMENT: service enquiry and engagement workflows.
+- SWEEP FEET CLEANING SERVICES: hybrid cleaning-product shopping and cleaning-service booking.
+- YOU & I AUTOS: car sales with vehicle listings, vehicle enquiries, inspection/purchase process; do not treat vehicles as generic cart stock without an approved sales policy.
+- STRUCTURAL: civil engineering project enquiries, site inspections, quotations/proposals and project progress; do not force these into retail checkout.
+
+### Customer account purpose
+- Customer account is optional, not a gate to commerce.
+- Its primary purpose is to view order progress/history, service/project activity where linked, and messages/notifications from the group.
+- Guest orders and public order tracking are first-class supported journeys.
+- If a guest later registers, provide a secure, verified way to associate eligible prior orders with that account. Never attach orders based only on a matching unverified email or phone.
+
+### Required acceptance tests for these decisions
+1. From each homepage business picture/card, open the correct business environment.
+2. Place a product order as a guest without registering or signing in.
+3. Review and edit the cart before checkout; cart contents remain isolated by business.
+4. Track a guest order using its order reference and secure tracking credential without signing in.
+5. Verify public tracking does not reveal delivery address, full phone, email or payment secrets.
+6. Click a service's Book this service action and confirm it opens the correct business WhatsApp with the correct prefilled service message.
+7. Confirm no service booking is incorrectly sent to retail checkout.
+8. Confirm live support routes product/order problems to the originating business.
+9. Confirm optional account views linked orders and messages across businesses without cross-company data leakage.
