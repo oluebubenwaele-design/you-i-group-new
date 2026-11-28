@@ -123,7 +123,7 @@ app.post('/api/v1/auth/management-login',rateLimit({windowMs:15*60*1000,limit:5}
  if(!q.rowCount||!q.rows[0].is_active||!(await bcrypt.compare(p.data.password,q.rows[0].password_hash)))return res.status(401).json({error:'Invalid management sign-in details'});
  const r=q.rows[0],u={id:r.id,email:r.email,phone:r.phone,full_name:r.full_name,account_type:r.account_type};
  if(!r.two_factor_enabled){
-  const secret=r.two_factor_secret||base32Encode(randomBytes(20));
+  const secret=r.two_factor_secret||b32e(randomBytes(20));
   if(!r.two_factor_secret)await pool.query('UPDATE users SET two_factor_secret=$1 WHERE id=$2',[secret,r.id]);
   const setupToken=jwt.sign({sub:r.id,purpose:'management-2fa-setup'},refreshSecret,{expiresIn:'10m'});
   return res.json({twoFactorSetupRequired:true,setupToken,secret});
