@@ -1,12 +1,41 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { randomBytes, createHmac } from 'node:crypto';
+
+ 
+// Cloudflare Workers cannot start timers during module initialization.
+// This lightweight per-isolate limiter uses request-time expiry instead.
+const rateLimit = ({ windowMs = 60_000, limit = 100 } = {}) => {
+  const buckets = new Map();
+  let requestCount = 0;
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) bucket = { count: 0, resetAt: now + windowMs };
+    bucket.count += 1;
+    buckets.set(key, bucket);
+    requestCount += 1;
+    if (requestCount % 100 === 0 && buckets.size > 5000) {
+      for (const [ip, entry] of buckets) {
+        if (entry.resetAt <= now) buckets.delete(ip);
+      }
+    }
+    const remaining = Math.max(0, limit - bucket.count);
+    const reset = Math.max(0, Math.ceil((bucket.resetAt - now) / 1000));
+    res.setHeader('RateLimit-Policy', `${limit};w=${Math.ceil(windowMs / 1000)}`);
+    res.setHeader('RateLimit', `limit=${limit}, remaining=${remaining}, reset=${reset}`);
+    if (bucket.count > limit) {
+      return res.status(429).json({ error: 'Too many requests, please try again later.' });
+    }
+    return next();
+  };
+};
 
 const required = ['DATABASE_URL','JWT_ACCESS_SECRET','JWT_REFRESH_SECRET'];
 for (const key of required) if (!process.env[key]) throw new Error(`${key} is required`);
