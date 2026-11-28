@@ -1,6 +1,6 @@
 const API=(window.YI_API_URL||'').replace(/\/$/,'');
 const $=id=>document.getElementById(id);
-let token=sessionStorage.getItem('yi_access_token');
+let token=null;
 let companies=[];
 async function request(path,options={}){const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Request failed');return data}
 function showDashboard(){ $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden')}
@@ -15,7 +15,7 @@ function showPanel(which){['enquiries','orders','requests'].forEach(x=>$(x+'Pane
 $('tabEnquiries').onclick=()=>showPanel('enquiries');$('tabOrders').onclick=()=>showPanel('orders');$('tabRequests').onclick=()=>showPanel('requests');
 
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('loginForm').addEventListener('submit',async event=>{event.preventDefault();$('loginError').textContent='';try{const result=await request('/api/v1/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});if(!['owner','staff'].includes(result.user.account_type))throw new Error('This account is not authorised for management access');token=result.accessToken;sessionStorage.setItem('yi_access_token',token);showDashboard();await loadCompanies()}catch(error){$('loginError').textContent=error.message}});
+$('loginForm').addEventListener('submit',async event=>{event.preventDefault();$('loginError').textContent='';try{const result=await request('/api/v1/auth/management-login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});if(!['owner','staff'].includes(result.user.account_type))throw new Error('This account is not authorised for management access');token=result.accessToken;showDashboard();await loadCompanies()}catch(error){$('loginError').textContent=error.message}});
 $('companySelect').addEventListener('change',loadWorkspace);
-$('logout').addEventListener('click',()=>{token=null;sessionStorage.removeItem('yi_access_token');showLogin()});
-if(token){showDashboard();loadCompanies().catch(error=>{token=null;sessionStorage.removeItem('yi_access_token');showLogin();$('loginError').textContent=error.message})}
+$('logout').addEventListener('click',()=>{token=null;showLogin()});
+showLogin();
