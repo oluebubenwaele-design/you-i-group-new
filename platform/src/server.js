@@ -312,11 +312,25 @@ app.post('/api/v1/companies/:companySlug/service-requests', optionalAuth, rateLi
 app.get('/api/v1/companies/:companySlug/catalogue', asyncRoute(async (req,res) => {
   const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
   if(!company.rowCount) return res.status(404).json({error:'Company not found'});
-  const [products,services]=await Promise.all([
-    pool.query('SELECT id,sku,name,slug,description,category,price,currency,stock_quantity FROM products WHERE company_id=$1 AND is_published=TRUE ORDER BY category,name',[company.rows[0].id]),
-    pool.query('SELECT id,name,slug,description,starting_price,requires_inspection FROM service_offerings WHERE company_id=$1 AND is_published=TRUE ORDER BY name',[company.rows[0].id])
-  ]);
-  res.json({products:products.rows,services:services.rows});
+  const products=await pool.query(
+    'SELECT id,sku,name,slug,description,category,price,currency,stock_quantity FROM products WHERE company_id=$1 AND is_published=TRUE ORDER BY category,name',
+    [company.rows[0].id]
+  );
+  let services=[];
+  try {
+    const result=await pool.query(
+      'SELECT id,name,slug,description,starting_price,requires_inspection FROM service_offerings WHERE company_id=$1 AND is_published=TRUE ORDER BY name',
+      [company.rows[0].id]
+    );
+    services=result.rows;
+  } catch(error) {
+    // Older databases may have the products migration but not the optional
+    // service-offerings migration. Keep product browsing available while
+    // clearly logging the missing optional catalogue table.
+    if(error.code!=='42P01') throw error;
+    console.warn('Service catalogue table is not installed yet; returning products only:',error.message);
+  }
+  res.json({products:products.rows,services});
 }));
 app.get('/api/v1/companies/:companySlug/enquiries', auth, companyAccess('enquiries.manage'), asyncRoute(async (req,res) => {
   const result=await pool.query(
