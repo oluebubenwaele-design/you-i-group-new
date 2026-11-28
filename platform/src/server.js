@@ -49,9 +49,17 @@ app.set('trust proxy', 1);
 app.use(helmet());
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
 app.use((req, res, next) => {
-  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  const requestHost = req.get('host');
   return cors({ origin(origin, done) {
-    if (!origin || origin === requestOrigin || allowedOrigins.includes(origin)) return done(null, true);
+    if (!origin) return done(null, true);
+    // Cloudflare terminates HTTPS before forwarding requests to the Node
+    // compatibility runtime, so req.protocol may be "http" even when the
+    // browser is on the same HTTPS Worker origin. Compare the host instead.
+    try {
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.host === requestHost) return done(null, true);
+    } catch {}
+    if (allowedOrigins.includes(origin)) return done(null, true);
     return done(new Error('Origin not allowed'));
   }})(req, res, next);
 });
