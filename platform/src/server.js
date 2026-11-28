@@ -345,6 +345,55 @@ app.patch('/api/v1/companies/:companySlug/service-requests/:requestId',auth,comp
   res.json({request:updated.rows[0]});
 }));
 
+
+const productInput=z.object({
+  sku:z.string().trim().max(80).optional(),name:z.string().trim().min(2).max(180),
+  slug:z.string().trim().min(2).max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description:z.string().trim().max(5000).default(''),category:z.string().trim().min(2).max(100),
+  price:z.number().nonnegative(),currency:z.string().length(3).default('NGN'),
+  stockQuantity:z.number().int().nonnegative().nullable().optional(),isPublished:z.boolean().default(false)
+});
+app.post('/api/v1/companies/:companySlug/products',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const parsed=productInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:'Invalid product details',details:parsed.error.flatten()});
+  const v=parsed.data;
+  try{
+    const result=await pool.query(
+      `INSERT INTO products(company_id,sku,name,slug,description,category,price,currency,stock_quantity,is_published)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,sku,name,slug,price,currency,stock_quantity,is_published`,
+      [req.company.id,v.sku||null,v.name,v.slug,v.description,v.category,v.price,v.currency.toUpperCase(),v.stockQuantity??null,v.isPublished]);
+    res.status(201).json({product:result.rows[0]});
+  }catch(error){if(error.code==='23505')return res.status(409).json({error:'A product with this SKU or URL name already exists'});throw error;}
+}));
+app.patch('/api/v1/companies/:companySlug/products/:productId',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const parsed=productInput.partial().safeParse(req.body);if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:'Provide valid product fields'});
+  const v=parsed.data;
+  const updated=await pool.query(
+    `UPDATE products SET sku=COALESCE($1,sku),name=COALESCE($2,name),slug=COALESCE($3,slug),description=COALESCE($4,description),
+      category=COALESCE($5,category),price=COALESCE($6,price),currency=COALESCE($7,currency),
+      stock_quantity=CASE WHEN $8 THEN $9 ELSE stock_quantity END,is_published=COALESCE($10,is_published),updated_at=NOW()
+     WHERE id=$11 AND company_id=$12 RETURNING id,sku,name,slug,price,currency,stock_quantity,is_published`,
+    [v.sku??null,v.name??null,v.slug??null,v.description??null,v.category??null,v.price??null,v.currency?.toUpperCase()??null,
+     Object.hasOwn(v,'stockQuantity'),v.stockQuantity??null,v.isPublished??null,req.params.productId,req.company.id]);
+  if(!updated.rowCount)return res.status(404).json({error:'Product not found'});
+  res.json({product:updated.rows[0]});
+}));
+const serviceInput=z.object({
+  name:z.string().trim().min(2).max(180),slug:z.string().trim().min(2).max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description:z.string().trim().max(5000).default(''),startingPrice:z.number().nonnegative().nullable().optional(),
+  requiresInspection:z.boolean().default(false),isPublished:z.boolean().default(false)
+});
+app.post('/api/v1/companies/:companySlug/service-offerings',auth,companyAccess('catalogue.manage'),asyncRoute(async(req,res)=>{
+  const parsed=serviceInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:'Invalid service details',details:parsed.error.flatten()});
+  const v=parsed.data;
+  try{
+    const result=await pool.query(
+      `INSERT INTO service_offerings(company_id,name,slug,description,starting_price,requires_inspection,is_published)
+       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,slug,starting_price,requires_inspection,is_published`,
+      [req.company.id,v.name,v.slug,v.description,v.startingPrice??null,v.requiresInspection,v.isPublished]);
+    res.status(201).json({service:result.rows[0]});
+  }catch(error){if(error.code==='23505')return res.status(409).json({error:'A service with this URL name already exists'});throw error;}
+}));
+
 app.use((err,_req,res,_next) => {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
