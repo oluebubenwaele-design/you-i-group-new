@@ -23,9 +23,36 @@ table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;
 <section id="dashboard" class="hidden">
 <div class="panel"><div class="toolbar"><label for="companySelect">Business workspace</label><select id="companySelect"></select><span id="workspaceStatus" class="status"></span></div></div>
 <div class="grid"><div class="metric"><span>New enquiries shown</span><strong id="newCount">—</strong></div><div class="metric"><span>Total enquiries shown</span><strong id="totalCount">—</strong></div><div class="metric"><span>Workspace</span><strong id="companyName" style="font-size:18px">—</strong></div></div>
-<div class="panel"><div class="toolbar"><button id="tabEnquiries" type="button">Enquiries</button><button id="tabOrders" type="button" class="secondary">Orders</button><button id="tabRequests" type="button" class="secondary">Service requests</button></div>
+<div class="panel"><div class="toolbar"><button id="tabEnquiries" type="button">Enquiries</button><button id="tabOrders" type="button" class="secondary">Orders</button><button id="tabRequests" type="button" class="secondary">Service requests</button><button id="tabCatalogue" type="button" class="secondary">Products & services</button></div>
 <div id="enquiryPanel"><h2>Customer enquiries</h2><p>Latest 100 enquiries for the selected business.</p><div id="enquiries"><div class="empty">Choose a workspace to load enquiries.</div></div></div>
 <div id="ordersPanel" class="hidden"><h2>Customer orders</h2><p>Track fulfilment for orders in this business.</p><div id="orders"><div class="empty">Choose a workspace to load orders.</div></div></div>
-<div id="requestsPanel" class="hidden"><h2>Service requests</h2><p>Review requests, inspections and quotations.</p><div id="requests"><div class="empty">Choose a workspace to load requests.</div></div></div></div>
+<div id="requestsPanel" class="hidden"><h2>Service requests</h2><p>Review requests, inspections and quotations.</p><div id="requests"><div class="empty">Choose a workspace to load requests.</div>
+<div id="cataloguePanel" class="hidden">
+<h2>Products & services</h2><p>Add items to the selected business catalogue. New items remain unpublished until you choose to publish them.</p>
+<div class="grid">
+<div class="metric"><strong id="productCount">0</strong><span>Products</span></div>
+<div class="metric"><strong id="serviceCount">0</strong><span>Services</span></div>
+</div>
+<div class="panel"><h3>Add a product</h3><form id="productForm" style="max-width:720px">
+<input id="productName" placeholder="Product name" required minlength="2">
+<input id="productSku" placeholder="SKU (optional)">
+<input id="productCategory" placeholder="Category" required>
+<input id="productPrice" type="number" min="0" step="0.01" placeholder="Price (NGN)" required>
+<input id="productStock" type="number" min="0" step="1" placeholder="Stock quantity (optional)">
+<textarea id="productDescription" placeholder="Product description" rows="3" style="font:inherit;border-radius:8px;padding:12px;background:#111116;color:white;border:1px solid var(--line)"></textarea>
+<label><input id="productPublish" type="checkbox" style="width:auto"> Publish immediately</label>
+<button>Add product</button><div id="productMessage" class="status" role="status"></div>
+</form></div>
+<div class="panel"><h3>Product catalogue</h3><div id="productList"><div class="empty">Select a business workspace.</div></div></div>
+<div class="panel"><h3>Add a service</h3><form id="serviceForm" style="max-width:720px">
+<input id="serviceName" placeholder="Service name" required minlength="2">
+<input id="servicePrice" type="number" min="0" step="0.01" placeholder="Starting price (optional)">
+<textarea id="serviceDescription" placeholder="Service description" rows="3" style="font:inherit;border-radius:8px;padding:12px;background:#111116;color:white;border:1px solid var(--line)"></textarea>
+<label><input id="serviceInspection" type="checkbox" style="width:auto"> Requires inspection</label>
+<label><input id="servicePublish" type="checkbox" style="width:auto"> Publish immediately</label>
+<button>Add service</button><div id="serviceMessage" class="status" role="status"></div>
+</form></div>
+<div class="panel"><h3>Service catalogue</h3><div id="serviceList"><div class="empty">Select a business workspace.</div></div></div>
+</div></div></div></div>
 </section></main>
 <script type="module" src="./app.js"></script></body></html>
