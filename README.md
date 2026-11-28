@@ -24,3 +24,7 @@ See [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) for the complete sc
 - Do not add secrets or API keys to this repository.
 - A feature is not considered live until it is implemented and tested.
 - App-store publication and third-party integrations require the relevant accounts and approvals.
+
+## Deployment
+
+See [Cloudflare Workers deployment](docs/CLOUDFLARE_WORKERS_DEPLOYMENT.md) for the current production build configuration and one-time Cloudflare setup.
