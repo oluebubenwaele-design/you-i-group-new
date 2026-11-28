@@ -24,7 +24,7 @@ The Worker serves website and portal assets from the `ASSETS` binding. API and h
 4. Set the production branch to `main` and the root directory to the repository root.
 5. In **Settings → Builds**, set:
    - Build command: `npm run build`
-   - Deploy command: `npx wrangler deploy --config wrangler.json`
+   - Deploy command: `npx wrangler deploy`
 6. Save and let the first build run. Workers Builds uses the Wrangler version pinned in `package.json`, unlike the old Pages uploader.
 7. In **Settings → Variables and Secrets**, add these as encrypted secrets:
    - `DATABASE_URL` — the Neon PostgreSQL connection string for the existing `you-i-group-platform` production database.
