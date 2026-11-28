@@ -48,11 +48,13 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet());
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
-app.use(cors({ origin(origin, done) {
-  const sameOrigin = origin && origin === `${req.protocol}://${req.get('host')}`;
-  if (!origin || sameOrigin || allowedOrigins.includes(origin)) return done(null, true);
-  return done(new Error('Origin not allowed'));
-}}));
+app.use((req, res, next) => {
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  return cors({ origin(origin, done) {
+    if (!origin || origin === requestOrigin || allowedOrigins.includes(origin)) return done(null, true);
+    return done(new Error('Origin not allowed'));
+  }})(req, res, next);
+});
 app.use(express.json({ limit: '64kb' }));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, standardHeaders: true, legacyHeaders: false }));
 
