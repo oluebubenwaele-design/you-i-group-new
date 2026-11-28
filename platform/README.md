@@ -8,19 +8,21 @@ This is a new platform foundation on its own branch. It does not connect to or r
 - Company-scoped staff memberships and role permissions.
 - Versioned API at `/api/v1`.
 - Responsive management dashboard in `admin/`.
-- Public website and future mobile clients use the same API.
+- Public website, customer portal, management dashboard and future mobile clients use the same API.
 
 ## Current API foundation
 - Health check and public company directory.
 - Customer registration, login, token refresh and profile.
 - Public product/service catalogue endpoint.
-- Public customer enquiries and service-request intake.
+- Public customer enquiries and service-request intake, with optional account association.
+- Customer portal: registration/sign-in, product catalogue, cart, order requests, booking requests and order/service-request history.
+- Staff workflows: company-scoped order fulfilment updates, service-request review, inspection scheduling, quotation and project status updates.
 - Authenticated company workspace and enquiry management.
 - Enquiry status changes are recorded in the activity log.
 - Security baseline: password hashing, short-lived access tokens, rate limits, input validation, security headers and production CORS allowlisting.
 
 ## Management dashboard
-The initial dashboard is in `admin/index.html` and `admin/app.js`. It supports staff sign-in, workspace selection and viewing the latest enquiries. Set `window.YI_API_URL` before loading the dashboard when the API is hosted on a different origin. The dashboard is a starter operations screen, not the completed management suite.
+The initial dashboard is in `admin/index.html` and `admin/app.js`. It supports staff sign-in, workspace selection, enquiries, order fulfilment and service-request status management. The customer portal is in `customer/index.html` and `customer/app.js`; it supports customer accounts, browsing published catalogues, cart/order requests, service/booking requests and account history. Set `window.YI_API_URL` before loading either interface when the API is hosted on a different origin. These are starter portals, not the completed management suite.
 
 ## First-time setup
 1. Create a new PostgreSQL database dedicated to this rebuild.
@@ -43,4 +45,4 @@ Never commit real credentials or put secrets in browser code. Do not use the old
 No unconfirmed service catalogue is seeded for YOU & I AUTOS or STRUCTURAL.
 
 ## Remaining build
-Customer cart and checkout, order fulfilment, payment-provider verification, full service booking/project management, support inbox, notifications, media storage, staff provisioning UI, reporting, customer portal, production deployment and mobile applications are not yet complete. Payment, messaging and hosting services must be selected and any costs approved before paid provisioning.
+Payment-provider integration and verified payment webhooks, inventory reservation/deduction after payment, delivery tracking UI, full booking calendar, support inbox, notifications, media storage, staff provisioning UI, reporting, production deployment and mobile applications are not yet complete. Order requests can be created, but payment is not collected. Payment, messaging and hosting services must be selected and any costs approved before paid provisioning.
