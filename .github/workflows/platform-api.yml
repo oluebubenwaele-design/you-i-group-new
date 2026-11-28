@@ -23,4 +23,5 @@ jobs:
       - run: npm install --ignore-scripts
       - run: npm run check
       - run: node --check admin/app.js
+      - run: node --check customer/app.js
       - run: node --check scripts/create-group-owner.js
