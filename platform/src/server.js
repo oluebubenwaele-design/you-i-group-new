@@ -201,6 +201,95 @@ app.patch('/api/v1/companies/:companySlug/enquiries/:enquiryId', auth, companyAc
   res.json({enquiry:updated.rows[0]});
 }));
 
+
+const orderSchema=z.object({
+  items:z.array(z.object({productId:z.string().uuid(),quantity:z.number().int().min(1).max(50)})).min(1).max(30),
+  deliveryAddress:z.object({
+    recipientName:z.string().trim().min(2).max(120),phone:z.string().trim().min(7).max(40),
+    line1:z.string().trim().min(3).max(250),line2:z.string().trim().max(250).default(''),
+    city:z.string().trim().min(2).max(100),state:z.string().trim().min(2).max(100),
+    country:z.string().trim().min(2).max(80).default('Nigeria'),postalCode:z.string().trim().max(20).default('')
+  }),
+  deliveryFee:z.number().nonnegative().max(10000000).default(0)
+});
+app.post('/api/v1/companies/:companySlug/orders',auth,rateLimit({windowMs:15*60*1000,limit:15}),asyncRoute(async(req,res)=>{
+  if(req.user.account_type!=='customer') return res.status(403).json({error:'Customer account required'});
+  const parsed=orderSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:'Please check your order details',details:parsed.error.flatten()});
+  const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
+  if(!company.rowCount) return res.status(404).json({error:'Company not found'});
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const orderLines=[];let subtotal=0;
+    for(const item of parsed.data.items){
+      const found=await client.query(
+        'SELECT id,name,price,currency,stock_quantity FROM products WHERE id=$1 AND company_id=$2 AND is_published=TRUE FOR UPDATE',
+        [item.productId,company.rows[0].id]);
+      if(!found.rowCount) throw Object.assign(new Error('A selected product is unavailable'),{status:409});
+      const product=found.rows[0];
+      if(product.stock_quantity!==null && product.stock_quantity<item.quantity) throw Object.assign(new Error('Insufficient stock for '+product.name),{status:409});
+      const unit=Number(product.price),line=unit*item.quantity;
+      if(!Number.isFinite(line)||line<0) throw Object.assign(new Error('Invalid product price'),{status:409});
+      subtotal+=line;orderLines.push({product,...item,unit,line});
+    }
+    const currency=orderLines[0].product.currency;
+    if(orderLines.some(x=>x.product.currency!==currency)) throw Object.assign(new Error('Products with different currencies cannot be combined'),{status:400});
+    const deliveryFee=parsed.data.deliveryFee,total=subtotal+deliveryFee;
+    const orderNumber='YI-'+Date.now().toString(36).toUpperCase()+'-'+randomBytes(3).toString('hex').toUpperCase();
+    const order=await client.query(
+      `INSERT INTO orders(order_number,company_id,customer_id,subtotal,delivery_fee,total,currency,delivery_address)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,order_number,status,subtotal,delivery_fee,total,currency,created_at`,
+      [orderNumber,company.rows[0].id,req.user.id,subtotal,deliveryFee,total,currency,JSON.stringify(parsed.data.deliveryAddress)]);
+    for(const line of orderLines){
+      await client.query('INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,line_total) VALUES($1,$2,$3,$4,$5,$6)',
+        [order.rows[0].id,line.product.id,line.product.name,line.quantity,line.unit,line.line]);
+      if(line.product.stock_quantity!==null) await client.query('UPDATE products SET stock_quantity=stock_quantity-$1,updated_at=NOW() WHERE id=$2',[line.quantity,line.product.id]);
+    }
+    await client.query('INSERT INTO activity_log(company_id,actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5,$6)',
+      [company.rows[0].id,req.user.id,'order.created','order',order.rows[0].id,JSON.stringify({orderNumber,total,currency})]);
+    await client.query('COMMIT');
+    res.status(201).json({message:'Order created. Payment is not yet collected; checkout integration is the next step.',order:order.rows[0],items:orderLines.map(x=>({name:x.product.name,quantity:x.quantity,unitPrice:x.unit,lineTotal:x.line}))});
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}));
+app.get('/api/v1/me/orders',auth,asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    `SELECT o.id,o.order_number,o.status,o.subtotal,o.delivery_fee,o.total,o.currency,o.created_at,c.name AS company_name,c.slug AS company_slug,
+      COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unitPrice',i.unit_price,'lineTotal',i.line_total))
+      FILTER(WHERE i.id IS NOT NULL),'[]'::json) AS items
+     FROM orders o JOIN companies c ON c.id=o.company_id LEFT JOIN order_items i ON i.order_id=o.id
+     WHERE o.customer_id=$1 GROUP BY o.id,c.name,c.slug ORDER BY o.created_at DESC LIMIT 100`,[req.user.id]);
+  res.json({orders:result.rows});
+}));
+app.get('/api/v1/me/service-requests',auth,asyncRoute(async(req,res)=>{
+  const result=await pool.query(
+    'SELECT reference,service_type,description,status,inspection_required,inspection_fee,quoted_amount,payment_plan,created_at,updated_at FROM service_requests WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100',[req.user.id]);
+  res.json({requests:result.rows});
+}));
+const bookingSchema=z.object({
+  serviceOfferingId:z.string().uuid().optional(),customerName:z.string().trim().min(2).max(120),
+  phone:z.string().trim().min(7).max(40),scheduledAt:z.string().datetime().optional(),
+  location:z.object({address:z.string().trim().max(300).default(''),city:z.string().trim().max(100).default(''),state:z.string().trim().max(100).default('')}).default({}),
+  notes:z.string().trim().max(2000).default('')
+});
+app.post('/api/v1/companies/:companySlug/bookings',rateLimit({windowMs:15*60*1000,limit:20}),asyncRoute(async(req,res)=>{
+  const parsed=bookingSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:'Please check the booking details',details:parsed.error.flatten()});
+  const company=await pool.query('SELECT id FROM companies WHERE slug=$1 AND is_active=TRUE',[req.params.companySlug]);
+  if(!company.rowCount)return res.status(404).json({error:'Company not found'});
+  const v=parsed.data;
+  if(v.serviceOfferingId){
+    const service=await pool.query('SELECT id FROM service_offerings WHERE id=$1 AND company_id=$2 AND is_published=TRUE',[v.serviceOfferingId,company.rows[0].id]);
+    if(!service.rowCount)return res.status(404).json({error:'Service offering not found'});
+  }
+  const reference='YI-BK-'+randomBytes(5).toString('hex').toUpperCase();
+  const result=await pool.query(
+    `INSERT INTO bookings(company_id,customer_id,service_offering_id,reference,customer_name,phone,scheduled_at,location,notes)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING reference,status,created_at`,
+    [company.rows[0].id,req.user?.id||null,v.serviceOfferingId||null,reference,v.customerName,v.phone,v.scheduledAt||null,JSON.stringify(v.location),v.notes]);
+  res.status(201).json({message:'Booking request received. The team will confirm the appointment.',booking:result.rows[0]});
+}));
+
 app.use((err,_req,res,_next) => {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
