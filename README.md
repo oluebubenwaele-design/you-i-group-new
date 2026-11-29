@@ -1,30 +1,20 @@
-# YOU & I GROUP OF COMPANIES
+# YOU & I GROUP — Fresh website build
 
-The group website and connected digital business ecosystem.
+This branch is a clean rebuild of the website interface. It does not copy the previous implementation.
 
-## Project direction
+## Preview
+Deploy this branch to Vercel as a static site. The site entry point is `index.html`.
 
-The project is intended to grow from the approved corporate website into a shared platform for five distinct businesses:
-- YOU & I CREATION
-- YOU & I MANAGEMENT
-- SWEEP FEET CLEANING SERVICES
-- YOU & I AUTOS
-- STRUCTURAL
+## Current interface
+- Responsive corporate homepage in the approved dark navy / champagne-gold direction
+- Five business environments and tabbed business descriptions
+- Product category discovery and enquiry flow
+- Group-wide enquiry form that opens WhatsApp with the enquiry details
+- Responsive navigation and mobile layout
 
-The platform vision includes a responsive website, Android and iOS customer apps, customer accounts, product commerce, service enquiries/bookings, order tracking, a central role-based administration dashboard, customer support, integrations, analytics and ongoing maintenance.
+## Important integration status
+This is the website/interface foundation, not a live backend. Authentication, shared customer records, persistent multi-business carts, real product inventory, order processing, payment gateway, management permissions, support chat, and project/order tracking require backend services and must be implemented and tested before being described as live. Product availability and prices are intentionally not fabricated.
 
-## Source of truth
-
-See [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) for the complete scope, operating principles, implementation stages and management decisions still required.
-
-## Important
-
-- Preserve the approved black, deep navy, gold and champagne visual direction.
-- Do not invent business services, products, prices or operational policies.
-- Do not add secrets or API keys to this repository.
-- A feature is not considered live until it is implemented and tested.
-- App-store publication and third-party integrations require the relevant accounts and approvals.
-
-## Deployment
-
-See [Cloudflare Workers deployment](docs/CLOUDFLARE_WORKERS_DEPLOYMENT.md) for the current production build configuration and one-time Cloudflare setup.
+## Contact
+WhatsApp: +234 916 253 4308
+Email: youandigroupofcompanies@gmail.com

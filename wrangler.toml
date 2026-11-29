@@ -1,0 +1,12 @@
+name = "you-i-group-api"
+main = "src/index.js"
+compatibility_date = "2026-11-29"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "you-i-group-db"
+database_id = "REPLACE_WITH_NEW_CLOUDFLARE_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+ENVIRONMENT = "production"
